@@ -78,20 +78,23 @@ jobs:
 
       - name: Smoke test
         run: |
-          # No env vars, no volume: DB_PATH and PUBLIC_URL both fall back to
-          # their defaults (see server/env.ts) — ephemeral SQLite inside the
-          # container, PUBLIC_URL http://localhost:3000. That's exempt from
-          # the MCP OAuth router's HTTPS-issuer check (see
-          # server/oauth/provider.ts's comment), so the server still boots
-          # cleanly with nothing configured, same as the old static image.
-          docker run -d --name woodshed-smoke -p 8080:3000 woodshed:ci
+          # No volume: DB_PATH and PUBLIC_URL fall back to their defaults (see
+          # server/env.ts) — ephemeral SQLite inside the container, PUBLIC_URL
+          # http://localhost:3000. The two required settings get stand-ins: no
+          # warden is contacted unless someone signs in, and a fresh database
+          # creates the owner's row.
+          docker run -d --name woodshed-smoke -p 8080:3000 \
+            -e WARDEN_URL=https://warden.example \
+            -e OWNER_USER_ID=00000000-0000-4000-8000-000000000000 \
+            woodshed:ci
           for _ in $(seq 1 20); do
             if curl -fs http://localhost:8080/ >/dev/null 2>&1; then
               echo "index.html served."
               curl -fs http://localhost:8080/ | grep -q '<div id="root"></div>'
-              # /api/* must reject an unauthenticated request rather than
-              # ever falling through to the SPA fallback and serving HTML.
-              status=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/api/pieces)
+              # /api/* must reject an unauthenticated API call (the app's own
+              # fetches ask for JSON) rather than ever falling through to the
+              # SPA fallback and serving HTML.
+              status=$(curl -s -o /dev/null -w '%{http_code}' -H 'accept: application/json' http://localhost:8080/api/pieces)
               if [ "$status" != "401" ]; then
                 echo "Expected 401 from /api/pieces, got $status"
                 docker logs woodshed-smoke

@@ -6,12 +6,10 @@
 -- expand/contract migration step added here — don't just edit a column
 -- in place.
 
--- Multi-user: each person who practices on this instance (you, a friend you
--- share it with, or anyone who finds /signup) gets their own row here and
--- their own isolated library — see the user_id column on every other table
--- below. Signup is open (see server/index.ts's POST /api/signup and
--- auth/session.ts's createUser/validateNewUser); scripts/createUser.ts is
--- an alternate, command-line path to the same insert, not the only one.
+-- One row per user, and every other table below is scoped by user_id. There
+-- is one user now, the owner (OWNER_USER_ID, see server/auth/owner.ts):
+-- signing in is warden's, so password_hash is left empty (kept only because
+-- dropping a column is a table rebuild).
 CREATE TABLE IF NOT EXISTS users (
   id TEXT PRIMARY KEY,
   username TEXT NOT NULL UNIQUE,
@@ -192,70 +190,14 @@ CREATE TABLE IF NOT EXISTS lesson_pieces (
 );
 CREATE INDEX IF NOT EXISTS idx_lesson_pieces_user_id ON lesson_pieces(user_id);
 
--- Login session (see server/auth/session.ts). Opaque bearer token in an
--- HttpOnly cookie, not a JWT — makes "log out everywhere" for one user (or
--- a password rotation) a one-row delete instead of a key rotation that
--- would invalidate every user's sessions at once.
-CREATE TABLE IF NOT EXISTS sessions (
-  token TEXT PRIMARY KEY,
-  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  created_at INTEGER NOT NULL,
-  expires_at INTEGER NOT NULL
-);
-CREATE INDEX IF NOT EXISTS idx_sessions_user_id ON sessions(user_id);
+-- Signing in moved to warden (see server/warden.ts): the old login sessions go.
+DROP TABLE IF EXISTS sessions;
 
--- OAuth 2.1 authorization server state for the MCP endpoint (see
--- server/oauth/). This app *is* the AS, not just a resource server — a
--- client (Claude.ai) registers itself via Dynamic Client Registration, so
--- there's no fixed client list to seed. Registered clients are shared
--- across every user (Claude.ai registers once, not once per person); the
--- transaction/code/token tables below are per-user, since *which* user's
--- data a token can read is exactly what they authorize at the consent step.
-CREATE TABLE IF NOT EXISTS oauth_clients (
-  client_id TEXT PRIMARY KEY,
-  info TEXT NOT NULL,   -- JSON — OAuthClientInformationFull
-  created_at INTEGER NOT NULL
-);
-
--- One row per in-flight /authorize round trip, from the initial redirect
--- through login/consent. No user_id yet at this stage — that's only known
--- once someone actually logs in on the consent page (see provider.ts's doc
--- comment on why authorize() can't check who's asking). Short-lived — see
--- TRANSACTION_TTL_MS in provider.ts.
-CREATE TABLE IF NOT EXISTS oauth_transactions (
-  txn_id TEXT PRIMARY KEY,
-  client_id TEXT NOT NULL,
-  redirect_uri TEXT NOT NULL,
-  code_challenge TEXT NOT NULL,
-  scopes TEXT NOT NULL,   -- JSON string[]
-  state TEXT,
-  resource TEXT,
-  created_at INTEGER NOT NULL
-);
-
-CREATE TABLE IF NOT EXISTS oauth_codes (
-  code TEXT PRIMARY KEY,
-  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  client_id TEXT NOT NULL,
-  redirect_uri TEXT NOT NULL,
-  code_challenge TEXT NOT NULL,
-  scopes TEXT NOT NULL,   -- JSON string[]
-  resource TEXT,
-  expires_at INTEGER NOT NULL,
-  consumed INTEGER NOT NULL DEFAULT 0
-);
-
-CREATE TABLE IF NOT EXISTS oauth_tokens (
-  access_token TEXT PRIMARY KEY,
-  refresh_token TEXT,
-  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  client_id TEXT NOT NULL,
-  scopes TEXT NOT NULL,   -- JSON string[]
-  resource TEXT,
-  expires_at INTEGER NOT NULL,
-  revoked INTEGER NOT NULL DEFAULT 0
-);
-CREATE INDEX IF NOT EXISTS idx_oauth_tokens_refresh_token ON oauth_tokens(refresh_token);
+-- Claude's OAuth moved to warden (see server/warden.ts): the old authorization server's tables go.
+DROP TABLE IF EXISTS oauth_tokens;
+DROP TABLE IF EXISTS oauth_codes;
+DROP TABLE IF EXISTS oauth_transactions;
+DROP TABLE IF EXISTS oauth_clients;
 
 -- Read-only export keys: a bearer token another of the user's own apps (life) presents to
 -- GET /api/export/sessions, in place of the login cookie. Only the SHA-256 of the key is stored (the key is shown

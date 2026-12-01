@@ -85,7 +85,7 @@ export function McpInfoDialog({ onClose }: { onClose: () => void }) {
           <li>
             In your MCP client, add a connector pointed at <code className="mcp-info-url">{mcpUrl}</code>
           </li>
-          <li>Approve it while logged in here — you'll land on a consent screen first</li>
+          <li>Approve it with your passkey on warden, the sign-in page it sends you to</li>
         </ol>
         <div className="confirm-dialog-actions">
           <button type="button" className="confirm-dialog-confirm" ref={closeRef} onClick={onClose}>

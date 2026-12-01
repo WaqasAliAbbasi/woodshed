@@ -1,32 +1,26 @@
 #!/usr/bin/env node
 /**
- * Makes a read-only export key for a user, printed once (only its hash is stored). The key lets another of the
- * user's apps (life) read that user's practice sessions from GET /api/export/sessions, and nothing else.
+ * Makes a read-only export key for the owner (OWNER_USER_ID), printed once (only its hash is stored). The key lets
+ * another of the owner's apps (life) read their practice sessions from GET /api/export/sessions, and nothing else.
+ * Easier: the /export-key page, signed in.
  *
- *   node scripts/createExportKey.ts ./data/woodshed.db alice life
+ * In production, inside the container (where OWNER_USER_ID is set):
  *
- * In production, inside the container:
- *
- *   docker compose exec web node scripts/createExportKey.ts /app/data/woodshed.db alice life
+ *   docker compose exec web node scripts/createExportKey.ts /app/data/woodshed.db life
  */
 import { createExportKey } from '../server/auth/exportKey.ts'
-import { findUserByUsername } from '../server/auth/session.ts'
 import { openDb } from '../server/db.ts'
 
-const [, , dbPath, username, label] = process.argv
-if (!dbPath || !username || !label) {
-  console.error('Usage: node scripts/createExportKey.ts <path-to-db> <username> <label>')
+const [, , dbPath, label] = process.argv
+const ownerId = process.env.OWNER_USER_ID
+if (!dbPath || !label || !ownerId) {
+  console.error('Usage: OWNER_USER_ID=<id> node scripts/createExportKey.ts <path-to-db> <label>')
   process.exit(1)
 }
 
 const db = openDb(dbPath)
 try {
-  const user = findUserByUsername(db, username)
-  if (!user) {
-    console.error(`No user named "${username}".`)
-    process.exit(1)
-  }
-  console.log(createExportKey(db, user.id, label))
+  console.log(createExportKey(db, ownerId, label))
 } finally {
   db.close()
 }

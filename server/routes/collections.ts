@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 import express, { type Router } from 'express'
-import { getUserId } from '../auth/session.ts'
+import { getUserId } from '../auth/owner.ts'
 import * as queries from '../queries.ts'
 
 /** Books (ordered by page) and exam sets. Scoped like every other router: a collection or piece id that isn't this user's 404s. */

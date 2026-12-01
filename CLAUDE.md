@@ -14,7 +14,7 @@ and the existing `*Repo.ts` files for the pattern).
 
 ```bash
 npm run dev            # vite + backend together (concurrently), localhost only, plain HTTP —
-                        # vite.config.ts proxies /api, /login, /signup, /oauth, /mcp,
+                        # vite.config.ts proxies /api, /auth, /mcp,
                         # /.well-known to the backend so the browser only talks to :5173
 npm run dev:https      # same, but vite also binds the LAN + self-signed cert — needed to
                         # test Web MIDI or PWA install from another device (e.g. an iPad)
@@ -26,7 +26,6 @@ npm test                # vitest run
 npm run lint             # oxlint (covers server/ and scripts/ too)
 npx tsc -b               # typecheck client + server + scripts (part of `npm run build`)
 npm run build            # tsc -b && vite build -> dist/, served by the server in production
-node scripts/createUser.ts <db-path> <username> <password>   # create a login
 ```
 
 Under the hood, the client and backend are still two separate processes —
@@ -122,30 +121,27 @@ type-stripping — no build step, no `tsx`, see `index.ts`'s own comment):
   `mcp.ts` (MCP tools) call into. Every function takes `userId` and every
   query is scoped by it; there's deliberately no "fetch this row by id,
   unscoped" function anywhere in the file.
-- `auth/exportKey.ts` + `routes/export.ts` — a logged-in `/export-key` page that mints a key (shown once), and a read-only `GET /api/export/sessions?since=` for the user's own life app, behind a per-user bearer export key (only its SHA-256 is stored; mint one with `scripts/createExportKey.ts`). It serves when/how long/piece titles, never notes or attempts.
-- `auth/session.ts` — username+password login (`users` table). Signup is
-  open (`POST /api/signup`, rate-limited — see index.ts); `createUser`/
-  `validateNewUser` here are the shared logic both that route and
-  `scripts/createUser.ts`'s command-line path call into, so there's exactly
-  one place a `users` row ever gets inserted. Login itself is an opaque
-  session token in an HttpOnly cookie; `requireSession` middleware sets
-  `req.userId`, `getUserId(req)` is how routes read it back.
-- `oauth/` + `mcp.ts` — this app *is* the OAuth 2.1 authorization server
-  for its own `/mcp` endpoint (via `@modelcontextprotocol/sdk`'s
-  `mcpAuthRouter`), not a resource server pointed at someone else's. A
-  client (Claude.ai) registers itself through Dynamic Client Registration;
-  `/oauth/consent` is where a logged-in user approves it, which is also the
-  only place a user id enters the OAuth code/token chain (see
-  `provider.ts`'s doc comment on why `authorize()` itself can't check the
-  session cookie). Deliberately read-only tools — reuses
+- `auth/exportKey.ts` + `routes/export.ts` — a signed-in `/export-key` page that mints a key (shown once), and a read-only `GET /api/export/sessions?since=` for the user's own life app, behind a per-user bearer export key (only its SHA-256 is stored; mint one with `scripts/createExportKey.ts`). It serves when/how long/piece titles, never notes or attempts.
+- `warden.ts` — warden is the only sign-in, for the web app and Claude; no
+  passwords, signup, sessions or OAuth state live here. Both get warden's
+  JWTs, checked offline (EdDSA, `typ` at+jwt, `iss`, `aud` = this /mcp URL,
+  scope `woodshed:all`). The web app is a built-in warden client
+  (`/auth/login`, `/auth/callback`, `/auth/logout`), its tokens in HttpOnly
+  cookies; a refresh is redeemed once however many requests hold it. The
+  same file is in life (`server/warden.ts`): keep the two in step.
+- `auth/owner.ts` — one user, the owner (`OWNER_USER_ID`): `asOwner` after
+  warden's `requireUser` sets `req.userId`, `getUserId(req)` reads it back.
+  Boot refuses an OWNER_USER_ID that isn't a user (a fresh database gets the
+  row). The data stays scoped by user id.
+- `mcp.ts` — the tools, acting as the owner. Deliberately read-only tools — reuses
   `summarizeSectionProgress`/`computeStreak`/etc. directly from
   `src/lib/coach/` and `src/lib/streak.ts` rather than duplicating that
   logic, which is why those modules use explicit `.ts` import extensions
   unlike the rest of the client codebase (Node's ESM loader needs them;
   Vite doesn't care either way).
 - No Traefik/`admin-auth@file` basic-auth in front of any of this (see
-  `hub.yml`) — a basic-auth 401 would break the MCP OAuth handshake
-  before it ever reached the app.
+  `hub.yml`) — a basic-auth 401 would hide /mcp's own 401, which is what
+  sends Claude to warden.
 
 ## Things worth knowing before changing code
 

@@ -8,10 +8,9 @@ section, and attempt in one place so your history, streak, and progress are
 also reachable from Claude over MCP — not just from the browser you
 practiced in.
 
-Live at [woodshed.waqasali.dev](https://woodshed.waqasali.dev). Log in is
-per-user — sign up at `/signup`, or a fresh account can be scripted with
-`scripts/createUser.ts` — so this can be shared with someone else without
-seeing their library or theirs seeing yours.
+Live at [woodshed.waqasali.dev](https://woodshed.waqasali.dev). Signing in
+is [warden](https://github.com/WaqasAliAbbasi/warden)'s (a passkey), for the
+web app and Claude alike; there's one user, the owner (`OWNER_USER_ID`).
 
 ## What it does
 
@@ -44,28 +43,30 @@ seeing their library or theirs seeing yours.
   `practice_history`, `practice_sessions`, `streak`, and `section_progress`
   read tools, plus `create_manual_session` and `update_session` for logging
   practice the app didn't witness (a lesson, backfilling old practice from
-  memory) and writing up notes on any session, authenticated via OAuth 2.1
-  — add it as a custom connector at [claude.ai](https://claude.ai) (or in
-  Claude Code) pointed at `https://woodshed.waqasali.dev/mcp` and approve it
-  once you're logged in.
+  memory) and writing up notes on any session, authorized by
+  [warden](https://github.com/WaqasAliAbbasi/warden) — add it as a custom
+  connector at [claude.ai](https://claude.ai) (or in Claude Code) pointed at
+  `https://woodshed.waqasali.dev/mcp` and approve it with your passkey. Every
+  MCP call acts as the owner.
 
 ## Getting started
 
 ```bash
 npm install
-node scripts/createUser.ts ./data/woodshed.db yourname 'a password'
 npm run dev       # http://localhost:5173
 ```
 
 `npm run dev` runs the Vite dev server and the backend (`:3000`) together
 as one command (see `package.json` — `concurrently`, and `vite.config.ts`'s
-`server.proxy`, which forwards `/api`, `/login`, `/signup`, `/oauth`,
+`server.proxy`, which forwards `/api`, `/auth`,
 `/mcp`, and `/.well-known` from the Vite origin to the backend, so the
-browser only ever talks to `:5173` and the session cookie sticks to that
+browser only ever talks to `:5173` and the sign-in cookies stick to that
 one origin). Run just the client with `npm run dev:client`, or just the
 backend with `npm run server:dev`, if you need them separately.
-`createUser.ts` needs to run once, against whatever `DB_PATH` the server
-will use (`./data/woodshed.db` by default), before you can log in.
+The server needs `WARDEN_URL` and `OWNER_USER_ID` (any UUID on a fresh
+database: the owner's row is created). Signing in needs a warden that lists
+this origin's `/mcp` in its `RESOURCES` — run one locally (see warden's
+README) with `PUBLIC_URL=http://localhost:5173` here.
 
 Web MIDI requires a "secure context" (HTTPS, or `localhost`). Plain `npm run
 dev` is fine on the machine you're developing on. To test from another
@@ -90,7 +91,7 @@ npx tsc -b      # typecheck (also runs as part of `npm run build`)
 
 ```bash
 npm run build    # -> dist/, the client bundle
-npm run server   # serves dist/ *and* the API/MCP/OAuth routes, on :3000
+npm run server   # serves dist/ *and* the API/MCP routes, on :3000
 ```
 
 The `Dockerfile` builds the client, then copies `server/`, `scripts/`,
@@ -98,9 +99,9 @@ The `Dockerfile` builds the client, then copies `server/`, `scripts/`,
 server/index.ts` — no compile step for the server (see its own comment on
 why). `hub.yml` tells hub how to run that image and route to it, with the
 SQLite database bind-mounted from `./data` so it's covered by hub's nightly
-backup. `PUBLIC_URL` must be the real HTTPS origin in production — it's the
-MCP OAuth issuer/resource URL (RFC 8707), and the authorization router
-rejects a non-HTTPS, non-localhost issuer outright.
+backup. `PUBLIC_URL` must be the real HTTPS origin in production — `/mcp`
+under it is the resource warden issues tokens for (warden's `RESOURCES` must
+list it).
 
 ## Project layout
 
@@ -119,11 +120,9 @@ src/
     api/                 The fetch wrapper every repo goes through (client.ts)
 server/
   routes/               REST API (pieces, sections, attempts)
-  oauth/                 The MCP endpoint's own OAuth 2.1 authorization server
-  auth/                  Username+password login, session cookies
+  auth/                  The owner (owner.ts) and export keys; signing in is warden.ts
   queries.ts              Shared SQLite data-access layer, used by both routes/ and mcp.ts
 scripts/
-  createUser.ts           Command-line alternative to /signup for creating a login
 ```
 
 Everything under `src/lib/` is plain TypeScript with co-located `*.test.ts`

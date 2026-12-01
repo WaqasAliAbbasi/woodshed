@@ -1,16 +1,16 @@
 import type { DatabaseSync } from 'node:sqlite'
-import express, { type Router } from 'express'
+import express, { type RequestHandler, type Router } from 'express'
 import { requireExportKey } from '../auth/exportKey.ts'
 import { createExportKey } from '../auth/exportKey.ts'
-import { getUserId, resolveSessionUserId } from '../auth/session.ts'
+import { getUserId } from '../auth/owner.ts'
 import * as queries from '../queries.ts'
 
 /**
- * Read-only export for the user's other apps (life's weekly note). Auth is an export key, not the login cookie, so
- * this router is mounted before the cookie guard in index.ts. Only what a weekly count needs: when, how long, the
+ * Read-only export for the user's other apps (life's weekly note). Auth is an export key, not a sign-in, so
+ * this router is mounted before the sign-in guard in index.ts; the /export-key page itself is behind `signedIn`. Only what a weekly count needs: when, how long, the
  * piece titles. Not the session's note, and never attempts or scores.
  */
-export function createExportRouter(db: DatabaseSync): Router {
+export function createExportRouter(db: DatabaseSync, signedIn: RequestHandler[]): Router {
   const router = express.Router()
   router.get('/api/export/sessions', requireExportKey(db), (req, res) => {
     const since = req.query.since !== undefined ? Number(req.query.since) : undefined
@@ -22,7 +22,7 @@ export function createExportRouter(db: DatabaseSync): Router {
     res.json({ sessions: queries.exportSessions(db, userId, since) })
   })
 
-  // A page for minting a key while logged in (instead of a shell on the box): the cookie decides whose key it is.
+  // A page for minting a key while signed in (instead of a shell on the box).
   // Make a key per app and delete none: a key only ever reads this user's session times and piece titles.
   const page = (body: string) => `<!doctype html>
 <html lang="en"><head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" /><title>Export key — Woodshed</title>
@@ -36,11 +36,7 @@ export function createExportRouter(db: DatabaseSync): Router {
   button { width: 100%; padding: .65rem; border-radius: 8px; border: 1px solid var(--accent); background: var(--accent); color: var(--accent-text); font-size: 1rem; cursor: pointer; }
 </style></head><body><div class="card">${body}</div></body></html>`
 
-  router.get('/export-key', (req, res) => {
-    if (!resolveSessionUserId(db, req)) {
-      res.redirect(302, `/login?next=${encodeURIComponent('/export-key')}`)
-      return
-    }
+  router.get('/export-key', ...signedIn, (_req, res) => {
     res.send(
       page(`<h1>Export key</h1>
 <p>A read-only key that lets your other apps (your life server) read when you practised and which pieces: not your notes, attempts or scores.</p>
@@ -49,14 +45,9 @@ export function createExportRouter(db: DatabaseSync): Router {
     )
   })
 
-  // SameSite=Lax session cookie: a POST from another site doesn't carry it, so only this page can make a key.
-  router.post('/export-key', (req, res) => {
-    const userId = resolveSessionUserId(db, req)
-    if (!userId) {
-      res.redirect(303, `/login?next=${encodeURIComponent('/export-key')}`)
-      return
-    }
-    const key = createExportKey(db, userId, 'page')
+  // The sign-in cookies are SameSite=Lax: a POST from another site doesn't carry them, so only this page can make a key.
+  router.post('/export-key', ...signedIn, (req, res) => {
+    const key = createExportKey(db, getUserId(req), 'page')
     res.set('Cache-Control', 'no-store').send(
       page(`<h1>Your export key</h1><code>${key}</code><p class="muted">Copy it now: it is not shown again (only a hash is stored).</p>`),
     )

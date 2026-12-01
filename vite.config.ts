@@ -27,9 +27,7 @@ export default defineConfig({
     host: useHttps,
     proxy: {
       '/api': backendProxy,
-      '/login': backendProxy,
-      '/signup': backendProxy,
-      '/oauth': backendProxy,
+      '/auth': backendProxy,
       '/mcp': backendProxy,
       '/export-key': backendProxy,
       '/.well-known': backendProxy,

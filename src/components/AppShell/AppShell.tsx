@@ -51,13 +51,16 @@ export function AppLink({ href, className, children, ...rest }: React.AnchorHTML
   )
 }
 
+/** A real form post, so the browser lands on the signed-out page instead of straight back at warden. */
 function logOut() {
-  void fetch('/api/logout', { method: 'POST', credentials: 'same-origin' }).finally(() => {
-    window.location.href = '/login'
-  })
+  const form = document.createElement('form')
+  form.method = 'POST'
+  form.action = '/auth/logout'
+  document.body.append(form)
+  form.submit()
 }
 
-/** Log out, MCP and Export key: account things, kept out of the way of practice. */
+/** Sign out, MCP and Export key: account things, kept out of the way of practice. */
 function AccountMenu() {
   const [open, setOpen] = useState(false)
   const [mcpOpen, setMcpOpen] = useState(false)
@@ -105,7 +108,7 @@ function AccountMenu() {
             Export key
           </a>
           <button type="button" role="menuitem" onClick={logOut}>
-            Log out
+            Sign out
           </button>
         </div>
       )}

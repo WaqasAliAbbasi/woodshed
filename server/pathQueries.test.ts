@@ -4,14 +4,14 @@ import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { Piece } from '../src/lib/db/db.ts'
-import { createUser } from './auth/session.ts'
+import { insertUser } from './auth/owner.ts'
 import { openDb } from './db.ts'
 import * as queries from './queries.ts'
 
 function setup() {
   const db = openDb(':memory:')
-  const alice = createUser(db, 'alice', 'a-good-password')!.id
-  const bob = createUser(db, 'bob', 'a-good-password')!.id
+  const alice = insertUser(db, 'alice')
+  const bob = insertUser(db, 'bob')
   const piece = (userId: string, id: string): Piece => {
     const p: Piece = { id, title: id, filename: `${id}.musicxml`, musicXml: '<x/>', createdAt: 1, updatedAt: 1, measureCount: 0 }
     queries.createPiece(db, userId, p)

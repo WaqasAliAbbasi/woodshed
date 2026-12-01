@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 import express, { type Router } from 'express'
-import { getUserId } from '../auth/session.ts'
+import { getUserId } from '../auth/owner.ts'
 import { generateId } from '../../src/lib/id.ts'
 import type { Section } from '../../src/lib/db/db.ts'
 import * as queries from '../queries.ts'

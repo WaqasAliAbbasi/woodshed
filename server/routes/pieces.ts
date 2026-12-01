@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 import express, { type Router } from 'express'
-import { getUserId } from '../auth/session.ts'
+import { getUserId } from '../auth/owner.ts'
 import { generateId } from '../../src/lib/id.ts'
 import { MAX_TEMPO_BPM, MIN_TEMPO_BPM } from '../../src/lib/musicxml/buildExpectedTimeline.ts'
 import type { Piece } from '../../src/lib/db/db.ts'

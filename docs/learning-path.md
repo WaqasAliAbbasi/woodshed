@@ -173,8 +173,6 @@ The artboards are the visual spec, not just a reference. Mock data in them is il
 2. Screenshot it at 1280×860 and 390×844.
 3. Compare against the artboard. Open the canvas in the built-in browser if you can, or read the artboard source with the Artifact tool. Fix differences in layout, size and hierarchy until a side-by-side would read as the same design.
 
-**Local dev gotcha:** in a worktree under `.claude/`, `/login` returns 404. Express's `sendFile` refuses paths containing a dot-directory. Fix it with `{ dotfiles: 'allow' }` on the `login.html` and `signup.html` `sendFile` calls in `server/index.ts`, scoped to those two files.
-
 ## Data (expand-only; see CLAUDE.md on `schema.sql`)
 
 Suggested shape; the build session may adjust it, but must keep every query scoped by `userId`.
@@ -214,7 +212,6 @@ Pure functions to write first, each with co-located tests:
 - [ ] Every screen listed under [Look and feel](#look-and-feel) passes its side-by-side check at 1280×860 and 390×844.
 - [ ] Today, Library, Sessions and Stats share one header and one content width. No old views remain in the main tabs.
 - [ ] The practice step shows the chunk's measures, zoomed, as the first thing under the rung pills.
-- [ ] Log out, MCP and Export key are in the account menu; there's no footer.
+- [ ] Sign out, MCP and Export key are in the account menu; there's no footer.
 - [ ] Sessions and Stats match their artboards, including at phone width. The old practice calendar is gone.
-- [ ] `/login` works when running from a worktree under `.claude/`.
 - [ ] No change to any rule, query result or stored data shape. `npm test`, `npm run lint` and `npx tsc -b` pass.

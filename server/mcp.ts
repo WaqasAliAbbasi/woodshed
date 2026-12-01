@@ -2,7 +2,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js'
 import { requireBearerAuth } from '@modelcontextprotocol/sdk/server/auth/middleware/bearerAuth.js'
-import type { OAuthServerProvider } from '@modelcontextprotocol/sdk/server/auth/provider.js'
+import { type Warden, wardenVerifier } from './warden.ts'
 import express, { type Router } from 'express'
 import { z } from 'zod'
 import type { PracticeSession } from '../src/lib/db/db.ts'
@@ -178,12 +178,8 @@ function pieceTitlesFor(db: DatabaseSync, userId: string): Map<string, string> {
 }
 
 /**
- * Registers the tools Claude gets over MCP, scoped to one `userId` — the
- * user who clicked Allow on the consent screen for the access token this
- * request carries (see oauth/provider.ts's `extra: {userId}` and the /mcp
- * handler below, which is what makes a fresh `McpServer` per request rather
- * than one shared instance: the user a given call is scoped to isn't known
- * until that request's token is verified). Reuses the exact same
+ * Registers the tools Claude gets over MCP, scoped to one `userId` (see the
+ * /mcp handler below). Reuses the exact same
  * scoring/coaching logic the app's own UI is built on
  * (`summarizeSectionProgress`, `computeStreak`), so "what does Claude see"
  * and "what does the app show" can't quietly drift apart. Almost everything
@@ -447,41 +443,23 @@ function buildMcpServer(db: DatabaseSync, userId: string): McpServer {
   return server
 }
 
-/** `AuthInfo.extra` is `Record<string, unknown> | undefined` — this is the one place that trusts it to hold a `userId` string, which only ever got there via `oauth/provider.ts`'s own token issuance (see `verifyAccessToken`). */
-function extractUserId(extra: Record<string, unknown> | undefined): string | undefined {
-  const userId = extra?.userId
-  return typeof userId === 'string' ? userId : undefined
-}
-
 /**
- * `/mcp` — the Streamable HTTP MCP endpoint, bearer-token gated by the
- * OAuth provider in oauth/provider.ts. Stateless: a fresh `McpServer` +
- * transport per request (`sessionIdGenerator: undefined`), which is the
- * documented-safe shape for stateless mode — and also the natural place to
- * bind the request's tools to whichever user the verified token belongs to.
- * This app's tool-call volume from a handful of people never makes the
- * per-request setup cost noticeable.
+ * `/mcp` — the Streamable HTTP MCP endpoint, gated by warden's tokens (see
+ * warden.ts). Every call acts as the owner, `userId` (auth/owner.ts; checked
+ * to exist at boot). Stateless: a fresh `McpServer` + transport per request
+ * (`sessionIdGenerator: undefined`), the documented-safe shape for stateless
+ * mode.
  */
-export function createMcpRouter(db: DatabaseSync, oauthProvider: OAuthServerProvider): Router {
+export function createMcpRouter(db: DatabaseSync, warden: Warden, userId: string): Router {
   const router = express.Router()
 
   router.use(
     '/mcp',
     express.json(),
-    requireBearerAuth({ verifier: oauthProvider, resourceMetadataUrl: '/.well-known/oauth-protected-resource/mcp' }),
+    requireBearerAuth({ verifier: wardenVerifier(warden), requiredScopes: ['woodshed:all'], resourceMetadataUrl: new URL('/.well-known/oauth-protected-resource/mcp', warden.resource).href }),
   )
 
   router.post('/mcp', async (req, res) => {
-    const userId = extractUserId(req.auth?.extra)
-    if (!userId) {
-      // Should be unreachable — requireBearerAuth already rejected any
-      // token verifyAccessToken didn't return successfully, and every
-      // token this server issues carries a userId. Failing closed rather
-      // than falling back to "no user" is the only acceptable behavior for
-      // a per-user data boundary.
-      res.status(401).json({ error: 'Token carries no user' })
-      return
-    }
     const server = buildMcpServer(db, userId)
     const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined })
     res.on('close', () => {

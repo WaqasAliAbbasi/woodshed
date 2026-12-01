@@ -16,17 +16,14 @@ export class ApiError extends Error {
 }
 
 /**
- * A 401 means the session cookie is missing or expired — bounce to the
- * server-rendered login page rather than surfacing a confusing in-app error.
- * `next` round-trips the current path so login lands back where the user was.
- * Guarded against redirect loops if `/login` itself is ever fetched through
- * this client (it isn't today, but cheap insurance).
+ * A 401 means the sign-in has lapsed (or was revoked in warden) — go and
+ * sign in again rather than surfacing a confusing in-app error. `next`
+ * round-trips the current path so sign-in lands back where the user was.
  */
 function redirectToLogin(): void {
   if (typeof window === 'undefined') return
-  if (window.location.pathname.startsWith('/login')) return
   const next = encodeURIComponent(window.location.pathname + window.location.search)
-  window.location.href = `/login?next=${next}`
+  window.location.href = `/auth/login?next=${next}`
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -34,6 +31,9 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     ...init,
     credentials: 'same-origin',
     headers: {
+      // Marks this as an API call: a lapsed sign-in is a 401 to act on here,
+      // not a redirect to warden that fetch can't follow.
+      Accept: 'application/json',
       ...(init?.body ? { 'Content-Type': 'application/json' } : {}),
       ...init?.headers,
     },

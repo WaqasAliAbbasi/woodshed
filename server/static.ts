@@ -26,13 +26,14 @@ export function mountStaticAssets(app: Express, distDir: string): void {
 
 /**
  * Mounted *last*, after every other route — by the time a request reaches
- * this, it matched no static file and no API/MCP/OAuth/login route, so it
+ * this, it matched no static file and no API/MCP/login route, so it
  * gets `index.html` rather than a 404 (e.g. a hard refresh, or a stray
  * path), per the SPA-fallback contract.
  */
 export function mountSpaFallback(app: Express, distDir: string): void {
   app.use((req, res) => {
-    if (req.method !== 'GET' && req.method !== 'HEAD') {
+    // /.well-known/* is for machines (OAuth discovery): an unknown one is a 404, never the app's HTML.
+    if ((req.method !== 'GET' && req.method !== 'HEAD') || req.path.startsWith('/.well-known/')) {
       res.status(404).json({ error: 'Not found' })
       return
     }

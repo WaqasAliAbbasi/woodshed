@@ -1,5 +1,6 @@
 import basicSsl from '@vitejs/plugin-basic-ssl'
 import react from '@vitejs/plugin-react'
+import type { ProxyOptions } from 'vite'
 import { defineConfig } from 'vitest/config'
 
 // Plain `npm run dev` is localhost-only, plain HTTP. `npm run dev:https`
@@ -15,9 +16,14 @@ const useHttps = process.env.HTTPS === 'true'
 // explicit Domain attribute — sticks to that one origin). Only routes
 // server/index.ts actually registers before the SPA fallback: everything
 // else (assets, client-routed paths) stays with Vite.
-const backendProxy = {
+const backendProxy: ProxyOptions = {
   target: 'http://localhost:3000',
   changeOrigin: true,
+  // The backend refuses writes whose Origin isn't its own (server/security.ts); in dev, the page is on Vite's.
+  configure: (proxy) =>
+    proxy.on('proxyReq', (proxyReq) => {
+      if (proxyReq.getHeader('origin')) proxyReq.setHeader('origin', 'http://localhost:3000')
+    }),
 }
 
 // https://vite.dev/config/

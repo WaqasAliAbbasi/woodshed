@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url'
 import express from 'express'
 import { asOwner, ensureOwner } from './auth/owner.ts'
 import { openDb } from './db.ts'
+import { sameOrigin, securityHeaders } from './security.ts'
 import { loadEnv } from './env.ts'
 import { createMcpRouter } from './mcp.ts'
 import { protectedResourceRouter, webSignIn } from './warden.ts'
@@ -33,6 +34,8 @@ const app = express()
 // One hop: Traefik. Without this, req.protocol and req.ip would read
 // Traefik's view (plain HTTP, its own address) instead of the client's.
 app.set('trust proxy', 1)
+app.disable('x-powered-by')
+app.use(securityHeaders)
 
 // Static assets and the manifest/icons first, so they're served without
 // ever reaching auth middleware — see static.ts's own doc comment.
@@ -52,12 +55,14 @@ const warden = { issuer: env.wardenUrl, resource: new URL('/mcp', publicUrl).hre
 const signIn = webSignIn(warden, 'woodshed:all')
 app.use(signIn.router)
 const owner = [signIn.requireUser, asOwner(env.ownerId)]
+// Before the body is read: a write from another site is refused without parsing anything.
+const writes = sameOrigin(publicUrl)
 
 // ---- App API — every /api/* route below this line requires a sign-in ----
 
 // Read-only export for the user's other apps: its own key auth, so it comes before the sign-in guard.
-app.use(createExportRouter(db, owner))
-app.use('/api', express.json({ limit: '15mb' }), ...owner)
+app.use(createExportRouter(db, [writes, ...owner]))
+app.use('/api', writes, express.json({ limit: '15mb' }), ...owner)
 app.use(createPiecesRouter(db))
 app.use(createSectionsRouter(db))
 app.use(createAttemptsRouter(db))

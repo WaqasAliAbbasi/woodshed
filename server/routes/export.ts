@@ -45,7 +45,7 @@ export function createExportRouter(db: DatabaseSync, signedIn: RequestHandler[])
     )
   })
 
-  // The sign-in cookies are SameSite=Lax: a POST from another site doesn't carry them, so only this page can make a key.
+  // `signedIn` includes the same-origin check (security.ts), so only this page can make a key.
   router.post('/export-key', ...signedIn, (req, res) => {
     const key = createExportKey(db, getUserId(req), 'page')
     res.set('Cache-Control', 'no-store').send(

@@ -188,8 +188,10 @@ function pieceTitlesFor(db: DatabaseSync, userId: string): Map<string, string> {
  * stretch of practice, the same write surface routes/sessions.ts gives the
  * app's own UI, but never touch a piece, section, or attempt directly.
  */
-function buildMcpServer(db: DatabaseSync, userId: string): McpServer {
-  const server = new McpServer({ name: 'woodshed', version: '1.0.0' }, { instructions: SERVER_INSTRUCTIONS })
+function buildMcpServer(db: DatabaseSync, userId: string, iconUrl: string): McpServer {
+  // The app icon (public/), which Claude shows beside the connector.
+  const icons = [{ src: iconUrl, mimeType: 'image/png', sizes: ['512x512'] }]
+  const server = new McpServer({ name: 'woodshed', version: '1.0.0', icons }, { instructions: SERVER_INSTRUCTIONS })
 
   server.registerTool(
     'list_pieces',
@@ -452,6 +454,7 @@ function buildMcpServer(db: DatabaseSync, userId: string): McpServer {
  */
 export function createMcpRouter(db: DatabaseSync, warden: Warden, userId: string): Router {
   const router = express.Router()
+  const iconUrl = new URL('/web-app-manifest-512x512.png', warden.resource).href
 
   router.use(
     '/mcp',
@@ -460,7 +463,7 @@ export function createMcpRouter(db: DatabaseSync, warden: Warden, userId: string
   )
 
   router.post('/mcp', async (req, res) => {
-    const server = buildMcpServer(db, userId)
+    const server = buildMcpServer(db, userId, iconUrl)
     const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined })
     res.on('close', () => {
       void transport.close()

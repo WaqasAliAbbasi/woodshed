@@ -1,6 +1,6 @@
 # Build the static client bundle. This stage exists purely to produce
 # dist/ — nothing from it reaches the runtime image below except that.
-FROM node:24-alpine AS build
+FROM node:26-alpine AS build
 
 WORKDIR /app
 
@@ -18,7 +18,7 @@ RUN npm run build
 # the built dist/ *and* the API/MCP/OAuth routes *and* the SQLite database,
 # all from one process. See hub.yml's comment on why this app has a
 # backend at all now, when it didn't before.
-FROM node:24-alpine AS runtime
+FROM node:26-alpine AS runtime
 
 WORKDIR /app
 

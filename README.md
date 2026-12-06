@@ -8,7 +8,9 @@ section, and attempt in one place so your history, streak, and progress are
 also reachable from Claude over MCP — not just from the browser you
 practiced in.
 
-![Clementi's Sonatina in C, Op. 36 No. 1 open for free practice in Woodshed.](docs/screenshot.png)
+![Today's plan: a warm-up, the teacher's focus at building tempo, and ending on a win.](docs/today.png)
+
+![A piece's path: chunks 1 and 2 ready, chunk 3 in progress, the whole piece locked until every chunk is ready.](docs/path.png)
 
 Live at [woodshed.waqasali.dev](https://woodshed.waqasali.dev). Signing in
 is [warden](https://github.com/WaqasAliAbbasi/warden)'s (a passkey), for the

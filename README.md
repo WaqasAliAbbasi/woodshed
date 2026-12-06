@@ -8,6 +8,8 @@ section, and attempt in one place so your history, streak, and progress are
 also reachable from Claude over MCP — not just from the browser you
 practiced in.
 
+![Clementi's Sonatina in C, Op. 36 No. 1 open for free practice in Woodshed.](docs/screenshot.png)
+
 Live at [woodshed.waqasali.dev](https://woodshed.waqasali.dev). Signing in
 is [warden](https://github.com/WaqasAliAbbasi/warden)'s (a passkey), for the
 web app and Claude alike; there's one user, the owner (`OWNER_USER_ID`).

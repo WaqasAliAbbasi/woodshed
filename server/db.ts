@@ -9,11 +9,10 @@ const here = dirname(fileURLToPath(import.meta.url))
  * Node's built-in `node:sqlite` (stable enough for this app's single-writer,
  * single-box use — see the ExperimentalWarning it logs at boot, which is
  * about the API surface, not data safety) rather than `better-sqlite3`.
- * Deliberate: the client Dockerfile runs `npm ci --ignore-scripts` (to skip
- * `canvas`'s prebuild step, see its own comment there), which would silently
- * skip `better-sqlite3`'s native compile too — no native module, no
- * toolchain to install in the alpine build stage for it, no compiled
- * binary to go stale across Node versions.
+ * Deliberate: the Dockerfile runs `npm ci --ignore-scripts` (see its own
+ * comment there), which would silently skip `better-sqlite3`'s native
+ * compile — no native module, no toolchain to install in the alpine build
+ * stage for it, no compiled binary to go stale across Node versions.
  */
 export function openDb(dbPath: string): DatabaseSync {
   // SQLite won't create a missing parent directory itself — matters for

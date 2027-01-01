@@ -5,9 +5,8 @@ FROM node:26-alpine AS build
 WORKDIR /app
 
 # package.json + package-lock.json first so the dependency layer is cached
-# independently of source changes. --ignore-scripts: canvas (a devDependency
-# that only tests import) would otherwise download a prebuilt binary or try a
-# from-source build that has no toolchain on alpine.
+# independently of source changes. --ignore-scripts: no dependency needs its
+# install script, and a compromised one could run code through it.
 COPY package.json package-lock.json ./
 RUN npm ci --ignore-scripts
 

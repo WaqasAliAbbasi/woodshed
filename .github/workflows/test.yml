@@ -32,13 +32,10 @@ jobs:
           cache: npm
 
       - name: Install
-        # --ignore-scripts for the same reason the Dockerfile uses it, but the
-        # musicxml tests render OSMD and need canvas's native prebuilt binary —
-        # without it jsdom's getContext returns null and OSMD crashes.
-        # Rebuild just that one package instead of enabling every install script.
-        run: |
-          npm ci --ignore-scripts
-          npm rebuild canvas
+        # --ignore-scripts for the same reason the Dockerfile uses it. The
+        # musicxml tests render OSMD on @napi-rs/canvas, whose native binary is
+        # an npm package of its own, so it needs no install script.
+        run: npm ci --ignore-scripts
 
       - name: Lint
         run: npm run lint

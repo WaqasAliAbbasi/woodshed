@@ -10,9 +10,9 @@ import type { MeasureRange } from './types'
  * Sets OSMD's draw-range rules by measure *index* directly rather than
  * through its `drawFromMeasureNumber` option: that option treats a pickup
  * bar inconsistently (number 1 maps to the pickup's index), and the rest of
- * this codebase speaks in `MeasureNumber`s, pickup = 0. Zeroing the two
- * `…Number` rules keeps `render()` from overwriting the indices again for a
- * score with a pickup.
+ * this codebase speaks in `MeasureNumber`s, pickup = 0. The two `…Number`
+ * rules stay at their defaults (0 and MAX_VALUE), the only values for which
+ * `render()` uses the indices: any other maximum, 0 included, wins over them.
  *
  * Nothing else needs to know: OSMD's cursor resets to the first drawn
  * measure, and every cursor walk here (`advanceCursorToMeasure`,
@@ -25,18 +25,16 @@ export function applyDrawRange(osmd: OpenSheetMusicDisplay, range: MeasureRange 
   const indexOf = (n: number) => measures.findIndex((m) => m.MeasureNumber === n)
   const start = range ? indexOf(range.startMeasure) : -1
   const end = range ? indexOf(range.endMeasure) : -1
+  rules.MinMeasureToDrawNumber = 0
+  rules.MaxMeasureToDrawNumber = Number.MAX_VALUE
   if (range && start >= 0 && end >= start) {
     rules.MinMeasureToDrawIndex = start
     rules.MaxMeasureToDrawIndex = end
-    rules.MinMeasureToDrawNumber = 0
-    rules.MaxMeasureToDrawNumber = 0
     // A chunk on one line fills the width instead of bunching at the left.
     rules.StretchLastSystemLine = true
   } else {
     rules.MinMeasureToDrawIndex = 0
     rules.MaxMeasureToDrawIndex = Number.MAX_VALUE
-    rules.MinMeasureToDrawNumber = 0
-    rules.MaxMeasureToDrawNumber = Number.MAX_VALUE
     rules.StretchLastSystemLine = false
   }
 }

@@ -11,6 +11,7 @@ import {
   getTempoPresets,
   scrollCursorIntoView,
 } from './buildExpectedTimeline'
+import { createScoreContainer } from './__fixtures__/scoreContainer'
 import { loadScore } from './loadScore'
 import type { ExpectedChordEvent } from './types'
 import type { OpenSheetMusicDisplay } from 'opensheetmusicdisplay'
@@ -28,8 +29,7 @@ describe('buildExpectedTimeline', () => {
   let events: ExpectedChordEvent[]
 
   beforeAll(async () => {
-    const container = document.createElement('div')
-    document.body.appendChild(container)
+    const container = createScoreContainer()
     const { osmd } = await loadScore(container, musicXml)
     events = buildExpectedTimeline(osmd, { startMeasure: 1, endMeasure: 4 }, 120)
   })
@@ -94,8 +94,7 @@ describe('buildExpectedTimeline', () => {
 
 describe('buildExpectedTimeline hand filtering', () => {
   it('splits notes between hands with no overlap and no loss, matching the merged (both) timeline', async () => {
-    const container = document.createElement('div')
-    document.body.appendChild(container)
+    const container = createScoreContainer()
     const { osmd } = await loadScore(container, musicXml)
     const range = { startMeasure: 1, endMeasure: 4 }
     const both = buildExpectedTimeline(osmd, range, 120, 'both')
@@ -110,8 +109,7 @@ describe('buildExpectedTimeline hand filtering', () => {
   })
 
   it('right-hand-only notes sit higher on average than left-hand-only notes', async () => {
-    const container = document.createElement('div')
-    document.body.appendChild(container)
+    const container = createScoreContainer()
     const { osmd } = await loadScore(container, musicXml)
     const range = { startMeasure: 1, endMeasure: 4 }
     const right = buildExpectedTimeline(osmd, range, 120, 'right')
@@ -124,8 +122,7 @@ describe('buildExpectedTimeline hand filtering', () => {
   })
 
   it('a hand-filtered timeline still starts at onsetSec 0 on its own first note', async () => {
-    const container = document.createElement('div')
-    document.body.appendChild(container)
+    const container = createScoreContainer()
     const { osmd } = await loadScore(container, musicXml)
     const range = { startMeasure: 1, endMeasure: 4 }
     const right = buildExpectedTimeline(osmd, range, 120, 'right')
@@ -135,8 +132,7 @@ describe('buildExpectedTimeline hand filtering', () => {
   })
 
   it('tags every note in a hand-filtered timeline with the hand that was requested', async () => {
-    const container = document.createElement('div')
-    document.body.appendChild(container)
+    const container = createScoreContainer()
     const { osmd } = await loadScore(container, musicXml)
     const range = { startMeasure: 1, endMeasure: 4 }
     const right = buildExpectedTimeline(osmd, range, 120, 'right')
@@ -146,8 +142,7 @@ describe('buildExpectedTimeline hand filtering', () => {
   })
 
   it('tags both hands correctly within a single merged (both) timeline', async () => {
-    const container = document.createElement('div')
-    document.body.appendChild(container)
+    const container = createScoreContainer()
     const { osmd } = await loadScore(container, musicXml)
     const range = { startMeasure: 1, endMeasure: 4 }
     const both = buildExpectedTimeline(osmd, range, 120, 'both')
@@ -161,16 +156,14 @@ describe('buildExpectedTimeline hand filtering', () => {
 
 describe('getStaffCount', () => {
   it('counts 2 staves for a grand-staff piano piece', async () => {
-    const container = document.createElement('div')
-    document.body.appendChild(container)
+    const container = createScoreContainer()
     const { osmd } = await loadScore(container, musicXml)
     expect(getStaffCount(osmd)).toBe(2)
   })
 
   it('counts 1 staff for a single-staff piece', async () => {
     const compoundXml = readFileSync(resolve(__dirname, './__fixtures__/compound-6-8.musicxml'), 'utf-8')
-    const container = document.createElement('div')
-    document.body.appendChild(container)
+    const container = createScoreContainer()
     const { osmd } = await loadScore(container, compoundXml)
     expect(getStaffCount(osmd)).toBe(1)
   })
@@ -178,16 +171,14 @@ describe('getStaffCount', () => {
 
 describe('getBeatsPerMeasure', () => {
   it('reads the actual 4/4 time signature from the Clementi fixture', async () => {
-    const container = document.createElement('div')
-    document.body.appendChild(container)
+    const container = createScoreContainer()
     const { osmd } = await loadScore(container, musicXml)
     expect(getBeatsPerMeasure(osmd, 1)).toBe(4)
   })
 
   it('rescales a compound meter (6/8) to quarter-note-equivalent beats, not the raw numerator', async () => {
     const compoundXml = readFileSync(resolve(__dirname, './__fixtures__/compound-6-8.musicxml'), 'utf-8')
-    const container = document.createElement('div')
-    document.body.appendChild(container)
+    const container = createScoreContainer()
     const { osmd } = await loadScore(container, compoundXml)
     // 6/8 -> 3 quarter-note beats per measure, not the raw numerator (6),
     // which would make the count-in/beat-indicator run 2x too long.
@@ -197,15 +188,13 @@ describe('getBeatsPerMeasure', () => {
 
 describe('getCountInBeats', () => {
   it('counts in a full lead-in bar for a normal (non-pickup) start measure', async () => {
-    const container = document.createElement('div')
-    document.body.appendChild(container)
+    const container = createScoreContainer()
     const { osmd } = await loadScore(container, musicXml)
     expect(getCountInBeats(osmd, 1, 1)).toBe(4)
   })
 
   it('scales the lead-in bar count by countInMeasures for a normal start measure', async () => {
-    const container = document.createElement('div')
-    document.body.appendChild(container)
+    const container = createScoreContainer()
     const { osmd } = await loadScore(container, musicXml)
     expect(getCountInBeats(osmd, 1, 2)).toBe(8)
   })
@@ -221,16 +210,14 @@ describe('getCountInBeats', () => {
     // down by one relative to the raw XML numbering (see
     // buildExpectedTimeline's getSourceMeasure).
     const pickupXml = readFileSync(resolve(__dirname, './__fixtures__/pickup-measure.musicxml'), 'utf-8')
-    const container = document.createElement('div')
-    document.body.appendChild(container)
+    const container = createScoreContainer()
     const { osmd } = await loadScore(container, pickupXml)
     expect(getCountInBeats(osmd, 0, 1)).toBe(3)
   })
 
   it('a pickup start measure does not affect a range starting on a later, full measure', async () => {
     const pickupXml = readFileSync(resolve(__dirname, './__fixtures__/pickup-measure.musicxml'), 'utf-8')
-    const container = document.createElement('div')
-    document.body.appendChild(container)
+    const container = createScoreContainer()
     const { osmd } = await loadScore(container, pickupXml)
     // The fixture's second (full) measure — OSMD numbers it 1, since the
     // pickup ahead of it took 0.
@@ -245,8 +232,7 @@ describe('getCountInBeats', () => {
     // attempt gets mistimed by half a beat relative to the click track —
     // this used to be rounded away to a whole beat.
     const pickupXml = readFileSync(resolve(__dirname, './__fixtures__/pickup-eighth-measure.musicxml'), 'utf-8')
-    const container = document.createElement('div')
-    document.body.appendChild(container)
+    const container = createScoreContainer()
     const { osmd } = await loadScore(container, pickupXml)
     expect(getCountInBeats(osmd, 0, 1)).toBe(3.5)
   })
@@ -254,16 +240,14 @@ describe('getCountInBeats', () => {
 
 describe('getDefaultTempoBpm', () => {
   it('reads the tempo marking from a piece that has one', async () => {
-    const container = document.createElement('div')
-    document.body.appendChild(container)
+    const container = createScoreContainer()
     const { osmd } = await loadScore(container, musicXml)
     expect(getDefaultTempoBpm(osmd)).toBe(156)
   })
 
   it('falls back to a default tempo for a piece with no tempo marking', async () => {
     const compoundXml = readFileSync(resolve(__dirname, './__fixtures__/compound-6-8.musicxml'), 'utf-8')
-    const container = document.createElement('div')
-    document.body.appendChild(container)
+    const container = createScoreContainer()
     const { osmd } = await loadScore(container, compoundXml)
     expect(getDefaultTempoBpm(osmd)).toBe(80)
   })
@@ -281,8 +265,7 @@ describe('buildExpectedTimeline dense tuplets', () => {
   const tupletXml = readFileSync(resolve(__dirname, './__fixtures__/dense-tuplets.musicxml'), 'utf-8')
 
   it('spaces four 16th-note-triplet onsets evenly at ~83ms apart at 120 BPM', async () => {
-    const container = document.createElement('div')
-    document.body.appendChild(container)
+    const container = createScoreContainer()
     const { osmd } = await loadScore(container, tupletXml)
     const events = buildExpectedTimeline(osmd, { startMeasure: 1, endMeasure: 1 }, 120)
 
@@ -295,8 +278,7 @@ describe('buildExpectedTimeline dense tuplets', () => {
   })
 
   it('matches every note correctly when played in order with realistic timing jitter', async () => {
-    const container = document.createElement('div')
-    document.body.appendChild(container)
+    const container = createScoreContainer()
     const { osmd } = await loadScore(container, tupletXml)
     const events = buildExpectedTimeline(osmd, { startMeasure: 1, endMeasure: 1 }, 120)
 

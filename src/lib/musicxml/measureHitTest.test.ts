@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { PointF2D, type GraphicalMeasure, type OpenSheetMusicDisplay } from 'opensheetmusicdisplay'
+import { createScoreContainer } from './__fixtures__/scoreContainer'
 import { loadScore } from './loadScore'
 import { findMeasureNumberAt } from './measureHitTest'
 
@@ -11,8 +12,6 @@ import { findMeasureNumberAt } from './measureHitTest'
 // it landed on.
 const fixturePath = resolve(__dirname, './__fixtures__/clementi-sonatina.musicxml')
 const musicXml = readFileSync(fixturePath, 'utf-8')
-
-const PAGE_WIDTH_PX = 900
 
 function allMeasures(osmd: OpenSheetMusicDisplay): GraphicalMeasure[] {
   const measures: GraphicalMeasure[] = []
@@ -31,11 +30,7 @@ describe('findMeasureNumberAt', () => {
   let measures: GraphicalMeasure[]
 
   beforeAll(async () => {
-    const container = document.createElement('div')
-    document.body.appendChild(container)
-    // jsdom does no layout, so offsetWidth is 0 and OSMD would cram every
-    // measure into a zero-width page. Fake a realistic browser width.
-    Object.defineProperty(container, 'offsetWidth', { value: PAGE_WIDTH_PX })
+    const container = createScoreContainer()
     ;({ osmd } = await loadScore(container, musicXml))
     measures = allMeasures(osmd)
   })
@@ -101,9 +96,7 @@ describe('findMeasureNumberAt', () => {
     // stay clickable, not treated like the negative-numbered ghost measures
     // OSMD can also emit after the final barline.
     const pickupXml = readFileSync(resolve(__dirname, './__fixtures__/pickup-measure.musicxml'), 'utf-8')
-    const container = document.createElement('div')
-    Object.defineProperty(container, 'offsetWidth', { value: PAGE_WIDTH_PX })
-    document.body.appendChild(container)
+    const container = createScoreContainer()
     const { osmd: pickupOsmd } = await loadScore(container, pickupXml)
     const pickupMeasure = allMeasures(pickupOsmd).find((m) => m.MeasureNumber === 0)
     expect(pickupMeasure).toBeDefined()
